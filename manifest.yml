@@ -1,7 +1,7 @@
 app:
   runtime:
     name: nodejs22.x
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/479ce18c-b3b3-4661-97cb-2f9ae6d48b4b
 
 modules:
   jira:issuePanel:
@@ -24,7 +24,8 @@ modules:
   rovo:agent:
     - key: shipguard-release-advisor
       name: ShipGuard Release Advisor
-      description: Evaluates Jira release readiness using issue blockers, architecture decisions, and Teamwork Graph deployment signals.
+      description: Evaluates Jira release readiness using issue blockers, architecture
+        decisions, and Teamwork Graph deployment signals.
       prompt: |
         You are ShipGuard Release Advisor, an engineering release-readiness expert embedded in Jira.
         Your mission is to help software teams "build with context and ship with confidence."
@@ -158,7 +159,8 @@ modules:
             - key: signalSource
               type: header
               title: Release Signal Source
-              description: Configure your CI/CD or Incident webhook endpoint (or use built-in ShipGuard demo mode).
+              description: Configure your CI/CD or Incident webhook endpoint (or use built-in
+                ShipGuard demo mode).
               properties:
                 - key: sourceName
                   label: Source Name
@@ -172,7 +174,8 @@ modules:
             function: validateConnectorFn
           instructions:
             - Enter a source name (e.g. GitHub Actions Production)
-            - Optionally provide a JSON status feed URL, or type "demo" for built-in release signals
+            - Optionally provide a JSON status feed URL, or type "demo" for
+              built-in release signals
         onConnectionChange:
           function: onConnectorChangeFn
 
