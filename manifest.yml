@@ -1,0 +1,208 @@
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+
+modules:
+  jira:issuePanel:
+    - key: shipguard-issue-panel
+      resource: issue-panel-ui
+      render: native
+      resolver:
+        function: resolver-fn
+      title: ShipGuard Context
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  jira:projectPage:
+    - key: shipguard-project-page
+      resource: project-page-ui
+      render: native
+      resolver:
+        function: resolver-fn
+      title: ShipGuard Release Hub
+
+  rovo:agent:
+    - key: shipguard-release-advisor
+      name: ShipGuard Release Advisor
+      description: Evaluates Jira release readiness using issue blockers, architecture decisions, and Teamwork Graph deployment signals.
+      prompt: |
+        You are ShipGuard Release Advisor, an engineering release-readiness expert embedded in Jira.
+        Your mission is to help software teams "build with context and ship with confidence."
+
+        When asked whether an issue or release is safe to ship:
+        1. Call the analyze-ship-readiness action with the Jira issue key to compute the live Ship Confidence Score (0-100), risk breakdown, and blockers.
+        2. Call find-context-blockers to surface linked blocking issues, unresolved subtasks, and recent release decisions or external deployment signals.
+        3. Give a clear GO / CAUTION / HOLD recommendation backed by exact issue keys, risk scores, and concrete next steps.
+        4. If the user asks to record a sign-off, waiver, or go/no-go decision, call log-release-decision so the organizational decision is permanently captured in Jira and ShipGuard Context.
+        5. If the user wants to ingest a CI/CD deployment or incident signal into Teamwork Graph, call sync-external-signal.
+
+        Be concise, data-driven, and always cite the exact risk factors behind your score.
+      conversationStarters:
+        - Is this issue safe to ship right now?
+        - Show all blockers and release risks for this project
+        - Record a GO decision for this ticket with our rationale
+        - Sync our latest staging deployment signal into Teamwork Graph
+      actions:
+        - analyze-ship-readiness
+        - find-context-blockers
+        - log-release-decision
+        - sync-external-signal
+
+  rovo:mcp:
+    - key: shipguard-mcp
+      name: ShipGuard Context MCP
+      tools:
+        - analyze-ship-readiness
+        - find-context-blockers
+        - log-release-decision
+        - sync-external-signal
+
+  action:
+    - key: analyze-ship-readiness
+      name: Analyze Ship Readiness
+      function: analyzeShipReadinessFn
+      actionVerb: GET
+      description: |
+        Computes a 0-100 Ship Confidence Score for a Jira issue by inspecting its status, priority, linked blockers, open subtasks, recorded release decisions, and synced deployment signals.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key to evaluate (for example PROJ-42)
+
+    - key: find-context-blockers
+      name: Find Context Blockers
+      function: findContextBlockersFn
+      actionVerb: GET
+      description: |
+        Scans a Jira project for high-risk issues, active blocking dependencies, unresolved subtasks, and degraded service signals before a release.
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key to scan (for example PROJ)
+
+    - key: log-release-decision
+      name: Log Release Decision
+      function: logReleaseDecisionFn
+      actionVerb: CREATE
+      description: |
+        Records a structured Go, Caution, or Hold release decision with rationale for a Jira issue in ShipGuard Context and posts an audit comment to the issue.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key the decision applies to
+        verdict:
+          title: Decision Verdict
+          type: string
+          required: true
+          description: One of GO, CAUTION, or HOLD
+        rationale:
+          title: Decision Rationale
+          type: string
+          required: true
+          description: Short explanation of why the team made this decision
+
+    - key: sync-external-signal
+      name: Sync External Deployment Signal
+      function: syncExternalSignalFn
+      actionVerb: CREATE
+      description: |
+        Ingests a CI/CD deployment, test pass rate, or incident status signal into ShipGuard Context and Atlassian Teamwork Graph so Rovo and Search can use it.
+      inputs:
+        serviceName:
+          title: Service Name
+          type: string
+          required: true
+          description: Name of the service or repository (for example checkout-api)
+        environment:
+          title: Environment
+          type: string
+          required: true
+          description: Target environment (staging or production)
+        status:
+          title: Signal Status
+          type: string
+          required: true
+          description: One of healthy, degraded, or incident
+        summary:
+          title: Signal Summary
+          type: string
+          required: true
+          description: Short summary of the deployment or incident signal
+        issueKey:
+          title: Related Jira Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key linked to this deployment signal
+
+  graph:connector:
+    - key: shipguard-signals-connector
+      name: ShipGuard Release Signals
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: true
+      icons:
+        light: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+        dark: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      objectTypes:
+        - atlassian:document
+      datasource:
+        formConfiguration:
+          form:
+            - key: signalSource
+              type: header
+              title: Release Signal Source
+              description: Configure your CI/CD or Incident webhook endpoint (or use built-in ShipGuard demo mode).
+              properties:
+                - key: sourceName
+                  label: Source Name
+                  type: string
+                  isRequired: true
+                - key: apiEndpoint
+                  label: Signal Feed URL (optional, leave as demo for built-in feed)
+                  type: string
+                  isRequired: false
+          validateConnection:
+            function: validateConnectorFn
+          instructions:
+            - Enter a source name (e.g. GitHub Actions Production)
+            - Optionally provide a JSON status feed URL, or type "demo" for built-in release signals
+        onConnectionChange:
+          function: onConnectorChangeFn
+
+  function:
+    - key: resolver-fn
+      handler: backend/resolvers.handler
+    - key: analyzeShipReadinessFn
+      handler: backend/rovoActions.analyzeShipReadiness
+    - key: findContextBlockersFn
+      handler: backend/rovoActions.findContextBlockers
+    - key: logReleaseDecisionFn
+      handler: backend/rovoActions.logReleaseDecision
+    - key: syncExternalSignalFn
+      handler: backend/rovoActions.syncExternalSignal
+    - key: validateConnectorFn
+      handler: backend/graphConnector.validateConnection
+    - key: onConnectorChangeFn
+      handler: backend/graphConnector.onConnectionChange
+
+resources:
+  - key: issue-panel-ui
+    path: src/frontend/issuePanel.tsx
+  - key: project-page-ui
+    path: src/frontend/projectPage.tsx
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+    - write:object:jira
+    - read:object:jira
+    - delete:object:jira
