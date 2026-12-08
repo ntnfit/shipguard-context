@@ -3,6 +3,10 @@
 ## Project Name
 **ShipGuard Context**
 
+## Links (Ready to Paste)
+- **Public GitHub Repo:** https://github.com/ntnfit/shipguard-context
+- **Atlassian Distribution Console (enable Sharing -> copy Installation Link):** https://developer.atlassian.com/console/myapps/479ce18c-b3b3-4661-97cb-2f9ae6d48b4b/manage/distribution
+
 ## Tagline (max 200 chars)
 Decision-aware Release Readiness Engine for Jira — combining live Ship Confidence scoring, Rovo Release Advisor, Atlassian MCP tools, and Teamwork Graph deployment signals.
 
